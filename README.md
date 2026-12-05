@@ -74,7 +74,26 @@ npm run dev
 - ჩართული მეთოდები: `TBC_METHODS` (5 = ბარათი, 7 = ინტერნეტ ბანკი, 4 = QR, 9 = Apple Pay, 14 = Google Pay). ნაგულისხმევად მხოლოდ ბარათია.
 - პირველი რეალური გადახდა და დაბრუნება — მცირე თანხით, შეთანხმებულად.
 
-## MCP სერვერი
+## MCP — გასაზიარებელი (remote, URL-ით)
+
+საიტს თავად აქვს MCP endpoint: **`https://bazroba.onrender.com/mcp`** (Streamable HTTP). ინსტალაცია არ სჭირდება.
+
+**ნებისმიერისთვის (ტოკენის გარეშე)** — `list_categories`, `search_products`, `get_product`, `place_order` (აბრუნებს გადახდის ბმულს),
+`get_order_status`:
+
+```powershell
+claude mcp add --transport http bazroba https://bazroba.onrender.com/mcp
+```
+
+claude.ai-ში: Settings → Connectors → Add custom connector → URL: `https://bazroba.onrender.com/mcp`.
+
+**ადმინისთვის** (პროდუქტების/შეკვეთების მართვა, დაბრუნება) — იგივე URL + `ADMIN_TOKEN`. ტოკენი არავის გაუზიარო:
+
+```powershell
+claude mcp add --transport http bazroba-admin https://bazroba.onrender.com/mcp --header "Authorization: Bearer <ADMIN_TOKEN>"
+```
+
+## MCP სერვერი (ლოკალური, stdio)
 
 ინსტრუმენტები: `shop_stats`, `list_products`, `get_product`, `create_product`, `update_product`, `delete_product`, `list_orders`, `get_order`,
 `refresh_payment`, `list_flagged_payments`, `refund_order` (რეალური თანხა; საჭიროებს `confirm: true`).

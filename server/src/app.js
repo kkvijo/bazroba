@@ -4,6 +4,7 @@ import express from 'express';
 import { config } from './config.js';
 import { authRouter, loadUser } from './auth.js';
 import { errorHandler } from './http.js';
+import { mcpRouter } from './mcp.js';
 import { admin, api } from './routes.js';
 
 export function createApp() {
@@ -14,6 +15,7 @@ export function createApp() {
   app.use(loadUser);
 
   app.get('/api/health', (_req, res) => res.json({ ok: true }));
+  app.use('/mcp', mcpRouter);
   app.use('/api/auth', authRouter);
   app.use('/api/admin', admin);
   app.use('/api', api);
