@@ -54,6 +54,16 @@ export function loadOrderFor(req, id) {
   return order;
 }
 
+/** The card result code from the last bank receipt (TBC "resultCode"), if any. */
+function resultCodeOf(attempt) {
+  try {
+    const code = JSON.parse(attempt.last_receipt ?? 'null')?.resultCode;
+    return typeof code === 'string' ? code : null;
+  } catch {
+    return null;
+  }
+}
+
 export function orderView(order, { admin = false } = {}) {
   const items = db.prepare(`SELECT oi.*, p.image_url, c.icon FROM order_items oi
     JOIN products p ON p.id = oi.product_id JOIN categories c ON c.id = p.category_id WHERE oi.order_id = ?`).all(order.id);
@@ -67,7 +77,7 @@ export function orderView(order, { admin = false } = {}) {
     createdAt: order.created_at,
     customer: { name: order.customer_name, phone: order.customer_phone, email: order.customer_email, address: order.address, city: order.city },
     items: items.map((i) => ({ productId: i.product_id, title: i.title, unitPriceMinor: i.unit_price_minor, qty: i.qty, imageUrl: i.image_url, icon: i.icon })),
-    payment: last ? { status: last.status, rail: last.rail, updatedAt: last.updated_at } : null,
+    payment: last ? { status: last.status, rail: last.rail, resultCode: resultCodeOf(last), updatedAt: last.updated_at } : null,
   };
   if (admin) {
     view.publicToken = order.public_token;

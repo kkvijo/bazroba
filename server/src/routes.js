@@ -104,14 +104,18 @@ api.post('/dev/simulator/:payId', ah(async (req, res) => {
   const row = simulatorRow(req.params.payId);
   if (row.status !== 'Created') throw new HttpError(409, `გადახდა უკვე დასრულებულია (${row.status})`);
   const outcome = String(req.body?.outcome ?? '');
+  // Result codes as TBC documents them (/docs/result-code).
   const plan = {
-    success: { status: 'Succeeded', charged: null, callback: true },
-    decline: { status: 'Failed', charged: null, callback: true },
-    wrong_amount: { status: 'Succeeded', charged: row.amount_minor - 100, callback: true },
-    success_lost_callback: { status: 'Succeeded', charged: null, callback: false },
+    success: { status: 'Succeeded', code: 'approved', charged: null, callback: true },
+    decline: { status: 'Failed', code: 'decline_general', charged: null, callback: true },
+    insufficient_funds: { status: 'Failed', code: 'decline_not_sufficient_funds', charged: null, callback: true },
+    expired_card: { status: 'Failed', code: 'decline_expired_card', charged: null, callback: true },
+    wrong_amount: { status: 'Succeeded', code: 'approved', charged: row.amount_minor - 100, callback: true },
+    success_lost_callback: { status: 'Succeeded', code: 'approved', charged: null, callback: false },
   }[outcome];
-  if (!plan) throw new HttpError(422, 'outcome უნდა იყოს: success, decline, wrong_amount, success_lost_callback');
-  db.prepare('UPDATE simulator_payments SET status = ?, charged_minor = ? WHERE pay_id = ?').run(plan.status, plan.charged, row.pay_id);
+  if (!plan) throw new HttpError(422, 'უცნობი სატესტო სცენარი');
+  db.prepare('UPDATE simulator_payments SET status = ?, result_code = ?, charged_minor = ? WHERE pay_id = ?')
+    .run(plan.status, plan.code, plan.charged, row.pay_id);
   // Like a real bank callback: only a ping. The settlement fetches the receipt itself.
   if (plan.callback) await refreshAttempt(row.attempt_id);
   res.json({ returnUrl: returnUrl(row) });

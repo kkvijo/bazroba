@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { api } from '../api.js';
-import { ORDER_STATUS, price } from '../format.js';
+import { ORDER_STATUS, RESULT_CODE, price } from '../format.js';
 import { ProductImage } from '../components/ProductCard.jsx';
 
 const POLL_MS = 3000;
@@ -63,7 +63,12 @@ export default function Order() {
           <h1>შეკვეთა #{order.id}</h1>
           <span className={`status status-${st.tone}`}>{st.label}</span>
           {order.status === 'paid' && <p>გმადლობთ! გადახდა მიღებულია. გამყიდველი მალე დაგიკავშირდებათ.</p>}
-          {order.status === 'failed' && <p>გადახდა ვერ განხორციელდა. შეკვეთა შენახულია — შეგიძლიათ სცადოთ ხელახლა.</p>}
+          {order.status === 'failed' && (
+            <p>
+              გადახდა ვერ განხორციელდა{RESULT_CODE[order.payment?.resultCode] ? `: ${RESULT_CODE[order.payment.resultCode]}` : ''}.
+              {' '}შეკვეთა შენახულია — შეგიძლიათ სცადოთ ხელახლა.
+            </p>
+          )}
           {checking && <p>ბანკიდან პასუხს ველოდებით… ეს გვერდი თავად განახლდება.</p>}
         </div>
       </div>

@@ -115,6 +115,12 @@ CREATE TABLE IF NOT EXISTS simulator_payments (
 );
 `);
 
+// Additive migrations for databases created before a column existed.
+for (const [table, column, type] of [['simulator_payments', 'result_code', 'TEXT']]) {
+  const has = db.prepare(`PRAGMA table_info(${table})`).all().some((c) => c.name === column);
+  if (!has) db.exec(`ALTER TABLE ${table} ADD COLUMN ${column} ${type}`);
+}
+
 export const nowIso = () => new Date().toISOString();
 
 /** Run fn inside one write transaction. Never put network calls inside. */

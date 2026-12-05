@@ -52,7 +52,8 @@ export const simulatorRail = {
       rawStatus: row.status,
       amountMinor: row.charged_minor ?? row.amount_minor,
       currency: row.currency,
-      raw: row,
+      // Shaped like TBC's GET payment response, so the order page reads both the same way.
+      raw: { payId: row.pay_id, status: row.status, amount: (row.charged_minor ?? row.amount_minor) / 100, currency: row.currency, resultCode: row.result_code },
     };
   },
   async refund(attempt) {

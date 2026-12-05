@@ -11,7 +11,19 @@ export const ORDER_STATUS = {
   refunded: { label: 'თანხა დაბრუნებულია', tone: 'muted' },
 };
 
-export const CONDITION = { new: 'ახალი', used: 'მეორადი' };
+// Card result codes as TBC documents them (/docs/result-code).
+export const RESULT_CODE = {
+  decline_general: 'ბანკმა გადახდა უარყო',
+  decline_expired_card: 'ბარათს ვადა გასული აქვს',
+  decline_suspected_fraud: 'ბანკმა გადახდა უსაფრთხოების მიზნით შეაჩერა',
+  decline_restricted_card: 'ბარათზე შეზღუდვაა',
+  decline_invalid_card_number: 'ბარათის ნომერი არასწორია',
+  decline_not_sufficient_funds: 'ბარათზე არ არის საკმარისი თანხა',
+  decline_card_not_effective: 'ბარათი არ არის აქტიური',
+  check_with_acquirer: 'დაუკავშირდით ბანკს',
+};
+
+export const CONDITION ={ new: 'ახალი', used: 'მეორადი' };
 
 export function timeAgo(iso) {
   const s = Math.max(1, Math.floor((Date.now() - new Date(iso).getTime()) / 1000));
