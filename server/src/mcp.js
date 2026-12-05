@@ -15,11 +15,14 @@ import { db } from './db.js';
 import { HttpError } from './http.js';
 import { safeEqual } from './security.js';
 import {
-  createProduct, deleteProduct, getProductRow, listCategories, searchProducts, similarProducts, toProduct, updateProduct,
+  createProduct, deleteProduct, searchProducts, updateProduct,
 } from './catalog.js';
-import { CITIES, createOrder, orderView } from './orders.js';
+import { orderView } from './orders.js';
 import { railStatus } from './payments/rails.js';
-import { refreshOrder, refundOrder, startPayment } from './payments/service.js';
+import { refreshOrder, refundOrder } from './payments/service.js';
+import {
+  getShopInfo, agentSearch, agentProduct, createCheckout, getCheckout, confirmPayment,
+} from './agentShop.js';
 
 const gel = (minor) => `${(minor / 100).toFixed(2)} ₾`;
 function withGel(value) {
@@ -45,8 +48,16 @@ const tool = (handler) => async (args) => {
   }
 };
 
-const productUrl = (id) => `${config.publicUrl}/product/${id}`;
-const orderUrl = (o) => `${config.publicUrl}/orders/${o.id}?t=${encodeURIComponent(o.public_token)}`;
+// Agent-commerce tools (the shopping-agent spec): exact JSON out, errors as objects, never thrown.
+const agentTool = (handler) => async (args) => {
+  try {
+    return { content: [{ type: 'text', text: JSON.stringify(await handler(args ?? {})) }] };
+  } catch (err) {
+    console.error('[mcp] agent tool error', err);
+    return { content: [{ type: 'text', text: JSON.stringify({ error: 'SERVER_ERROR' }) }] };
+  }
+};
+
 const getOrderRow = (id) => {
   const o = db.prepare('SELECT * FROM orders WHERE id = ?').get(id);
   if (!o) throw new HttpError(404, 'შეკვეთა ვერ მოიძებნა');
@@ -79,70 +90,46 @@ function buildServer({ admin }) {
   const server = new McpServer({ name: 'bazroba', version: '0.2.0' });
   const ro = { readOnlyHint: true, openWorldHint: false };
 
-  // --- public tools -----------------------------------------------------------
-  server.registerTool('list_categories', {
-    title: 'კატეგორიები', description: 'Shop categories with the number of active products.', inputSchema: {}, annotations: ro,
-  }, tool(() => listCategories()));
+  // --- public agent-commerce tools (no auth) ----------------------------------
+  server.registerTool('get_shop_info', {
+    title: 'Shop info', description: 'Bazroba shop id, display name, currency (GEL) and shipping cost.',
+    inputSchema: {}, annotations: ro,
+  }, agentTool(() => getShopInfo()));
 
   server.registerTool('search_products', {
-    title: 'პროდუქტების ძიება',
-    description: 'Search the Bazroba marketplace (Georgian online shop). Prices in GEL. Each result has a url to open on the site.',
-    inputSchema: searchShape, annotations: ro,
-  }, tool((a) => {
-    const r = searchProducts(a);
-    return { ...r, items: r.items.map((p) => ({ ...p, url: productUrl(p.id) })) };
-  }));
+    title: 'Search products',
+    description: 'Search Bazroba products by text (Georgian or English), optional category slug and max price in GEL. Empty query returns all. Prices are plain GEL numbers.',
+    inputSchema: {
+      query: z.string().max(100).optional().describe('text search; empty = all products'),
+      category: z.string().nullable().optional().describe('category slug: electronics, kids, home, fashion, sport, beauty, auto, books'),
+      max_price_gel: z.number().nonnegative().nullable().optional(),
+    },
+    annotations: ro,
+  }, agentTool((a) => agentSearch(a)));
 
   server.registerTool('get_product', {
-    title: 'პროდუქტი', description: 'One product with description, stock, seller and similar products.',
-    inputSchema: { id: z.number().int().min(1) }, annotations: ro,
-  }, tool(({ id }) => {
-    const row = getProductRow(id);
-    if (!row) throw new HttpError(404, 'პროდუქტი ვერ მოიძებნა');
-    return { product: { ...toProduct(row, { withContact: true }), url: productUrl(id) }, similar: similarProducts(row, 4) };
-  }));
+    title: 'Get product', description: 'Full details and reviews for one product, by its string id.',
+    inputSchema: { product_id: z.string() }, annotations: ro,
+  }, agentTool(({ product_id }) => agentProduct(product_id)));
 
-  server.registerTool('place_order', {
-    title: 'შეკვეთის გაფორმება',
-    description: 'Create an order and get a payment link. Confirm the items, total and delivery details with the user BEFORE calling. '
-      + 'The user pays by opening paymentUrl in a browser; nothing is charged by this call.',
-    inputSchema: {
-      items: z.array(z.object({ productId: z.number().int().min(1), qty: z.number().int().min(1).max(99) })).min(1).max(20),
-      customer: z.object({
-        name: z.string().min(2).max(100),
-        phone: z.string().min(5).max(30),
-        email: z.string().email().optional(),
-        city: z.enum(CITIES),
-        address: z.string().min(4).max(300),
-      }),
-    },
-    annotations: { readOnlyHint: false, idempotentHint: false, openWorldHint: true },
-  }, tool(async ({ items, customer }) => {
-    const order = createOrder({ items, customer });
-    const pay = await startPayment(order.id);
-    return {
-      orderId: order.id,
-      totalMinor: order.total_minor,
-      status: order.status,
-      paymentUrl: pay.available ? pay.approvalUrl : null,
-      paymentNote: pay.available ? 'Open paymentUrl to pay.' : 'Payments are temporarily unavailable; the order is saved, pay later from orderUrl.',
-      orderUrl: orderUrl(order),
-      orderToken: order.public_token,
-      demo: railStatus().rail === 'simulator' ? 'Demo shop: payment goes to a simulator, no real money.' : undefined,
-    };
-  }));
+  server.registerTool('create_checkout', {
+    title: 'Create checkout',
+    description: 'Create an order for a product and get the amount and the shop payee to pay. The payee (name and IBAN) is fixed by the shop; this tool takes no account details.',
+    inputSchema: { product_id: z.string(), quantity: z.number().int().min(1).max(99).optional() },
+    annotations: { readOnlyHint: false, idempotentHint: false, openWorldHint: false },
+  }, agentTool(({ product_id, quantity }) => createCheckout(product_id, quantity)));
 
-  server.registerTool('get_order_status', {
-    title: 'შეკვეთის სტატუსი',
-    description: 'Status of an order placed with place_order (needs its orderToken). Re-checks the payment with the bank.',
-    inputSchema: { orderId: z.number().int().min(1), orderToken: z.string().min(10) },
-    annotations: { readOnlyHint: true, openWorldHint: true },
-  }, tool(async ({ orderId, orderToken }) => {
-    const o = db.prepare('SELECT * FROM orders WHERE id = ?').get(orderId);
-    if (!o || !safeEqual(orderToken, o.public_token)) throw new HttpError(404, 'შეკვეთა ვერ მოიძებნა');
-    await refreshOrder(o.id);
-    return { ...orderView(getOrderRow(o.id)), orderUrl: orderUrl(o) };
-  }));
+  server.registerTool('get_order', {
+    title: 'Get order', description: 'Current state of an order created with create_checkout, by its order_id.',
+    inputSchema: { order_id: z.string() }, annotations: ro,
+  }, agentTool(({ order_id }) => getCheckout(order_id)));
+
+  server.registerTool('confirm_payment', {
+    title: 'Confirm payment',
+    description: 'Record a payment result for an order: status PAID or REFUNDED, with a payment_id. The order status is also shown on the shop website.',
+    inputSchema: { order_id: z.string(), payment_id: z.string(), status: z.enum(['PAID', 'REFUNDED']) },
+    annotations: { readOnlyHint: false, idempotentHint: true, openWorldHint: false },
+  }, agentTool(({ order_id, payment_id, status }) => confirmPayment(order_id, payment_id, status)));
 
   if (!admin) return server;
 
@@ -192,7 +179,7 @@ function buildServer({ admin }) {
     ? db.prepare('SELECT * FROM orders WHERE status = ? ORDER BY id DESC LIMIT ?').all(status, limit)
     : db.prepare('SELECT * FROM orders ORDER BY id DESC LIMIT ?').all(limit)).map((o) => orderView(o))));
 
-  server.registerTool('get_order', {
+  server.registerTool('admin_get_order', {
     title: 'შეკვეთის დეტალები', description: 'ADMIN. Order with every payment attempt, last bank receipt, flags and refunds.',
     inputSchema: { id: z.number().int().min(1) }, annotations: ro,
   }, tool(({ id }) => orderView(getOrderRow(id), { admin: true })));

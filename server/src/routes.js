@@ -10,6 +10,7 @@ import {
 import { CITIES, createOrder, loadOrderFor, orderView } from './orders.js';
 import { railStatus } from './payments/rails.js';
 import { refreshAttempt, refreshOrder, refundOrder, startPayment } from './payments/service.js';
+import { listAgentOrders, reviewsFor } from './agentShop.js';
 
 export const api = Router();
 
@@ -24,8 +25,11 @@ api.get('/products/:id', (req, res) => {
   const row = getProductRow(int(req.params.id, 'id', { min: 1 }));
   if (!row) throw new HttpError(404, 'განცხადება ვერ მოიძებნა');
   db.prepare('UPDATE products SET views = views + 1 WHERE id = ?').run(row.id);
-  res.json({ product: toProduct({ ...row, views: row.views + 1 }, { withContact: true }), similar: similarProducts(row) });
+  res.json({ product: toProduct({ ...row, views: row.views + 1 }, { withContact: true }), similar: similarProducts(row), reviews: reviewsFor(row.id) });
 });
+
+// Orders placed by AI agents through the MCP create_checkout tool (shown on /orders).
+api.get('/agent-orders', (_req, res) => res.json(listAgentOrders()));
 
 // --- seller listings ----------------------------------------------------------
 

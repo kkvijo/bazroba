@@ -62,6 +62,17 @@ export default function Product() {
           <p className="description">{p.description || 'აღწერა არ არის.'}</p>
         </div>
       </div>
+      {data.reviews?.length > 0 && (
+        <section className="section reviews">
+          <h2>შეფასებები ({data.reviews.length})</h2>
+          {data.reviews.map((r, i) => (
+            <div key={i} className="review">
+              <div className="review-head"><b>{r.author}</b><span className="stars">{'★'.repeat(r.rating)}{'☆'.repeat(5 - r.rating)}</span></div>
+              <p className="review-text">{r.text}</p>
+            </div>
+          ))}
+        </section>
+      )}
       {data.similar.length > 0 && (
         <section className="section"><h2>მსგავსი განცხადებები</h2><ProductGrid items={data.similar.slice(0, 5)} /></section>
       )}

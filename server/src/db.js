@@ -113,10 +113,37 @@ CREATE TABLE IF NOT EXISTS simulator_payments (
   status TEXT NOT NULL,
   created_at TEXT NOT NULL
 );
+CREATE TABLE IF NOT EXISTS reviews (
+  id INTEGER PRIMARY KEY,
+  product_id INTEGER NOT NULL REFERENCES products(id),
+  author TEXT NOT NULL,
+  rating INTEGER NOT NULL CHECK (rating BETWEEN 1 AND 5),
+  text TEXT NOT NULL DEFAULT '',
+  sort INTEGER NOT NULL DEFAULT 0
+);
+CREATE INDEX IF NOT EXISTS idx_reviews_product ON reviews(product_id);
+-- Orders created by AI agents through the MCP create_checkout tool.
+CREATE TABLE IF NOT EXISTS agent_orders (
+  order_id TEXT PRIMARY KEY,
+  items_json TEXT NOT NULL,
+  subtotal_minor INTEGER NOT NULL,
+  shipping_minor INTEGER NOT NULL DEFAULT 0,
+  total_minor INTEGER NOT NULL,
+  currency TEXT NOT NULL DEFAULT 'GEL',
+  status TEXT NOT NULL DEFAULT 'AWAITING_PAYMENT',
+  payment_id TEXT,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
 `);
 
 // Additive migrations for databases created before a column existed.
-for (const [table, column, type] of [['simulator_payments', 'result_code', 'TEXT']]) {
+for (const [table, column, type] of [
+  ['simulator_payments', 'result_code', 'TEXT'],
+  ['products', 'title_en', 'TEXT'],
+  ['products', 'subcategory', 'TEXT'],
+  ['products', 'rating', 'REAL DEFAULT 4.6'],
+]) {
   const has = db.prepare(`PRAGMA table_info(${table})`).all().some((c) => c.name === column);
   if (!has) db.exec(`ALTER TABLE ${table} ADD COLUMN ${column} ${type}`);
 }

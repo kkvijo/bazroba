@@ -11,6 +11,7 @@ import { Login, Register } from './pages/Auth.jsx';
 import ListingForm from './pages/ListingForm.jsx';
 import Me from './pages/Me.jsx';
 import Legal from './pages/Legal.jsx';
+import Orders from './pages/Orders.jsx';
 
 export default function App() {
   return (
@@ -22,6 +23,7 @@ export default function App() {
         <Route path="product/:id" element={<Product />} />
         <Route path="cart" element={<Cart />} />
         <Route path="checkout" element={<Checkout />} />
+        <Route path="orders" element={<Orders />} />
         <Route path="orders/:id" element={<Order />} />
         <Route path="login" element={<Login />} />
         <Route path="register" element={<Register />} />
