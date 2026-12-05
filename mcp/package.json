@@ -1,0 +1,16 @@
+{
+  "name": "bazroba-mcp",
+  "private": true,
+  "type": "module",
+  "description": "MCP server for managing the Bazroba shop: products, orders, payments",
+  "bin": {
+    "bazroba-mcp": "index.js"
+  },
+  "scripts": {
+    "start": "node index.js"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.32.0",
+    "zod": "^3.25.0"
+  }
+}

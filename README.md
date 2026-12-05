@@ -1,0 +1,98 @@
+# ბაზრობა — ონლაინ მარკეტპლეისი TBC Checkout გადახდებით
+
+იყიდე-გაყიდე ტიპის მარკეტპლეისი: კატალოგი, ძიება და ფილტრები, განცხადების დამატება, კალათა, შეკვეთა და ბარათით გადახდა
+[TBC Checkout (tpay)](https://developers.tbcbank.ge/docs/checkout-api-overview)-ით. მაღაზიის სამართავად თან ახლავს MCP სერვერი.
+
+| ნაწილი | ტექნოლოგია |
+|---|---|
+| `server/` | Node 22 + Express, SQLite (`node:sqlite`, ნატიური დამოკიდებულებების გარეშე) |
+| `web/` | React 18 + Vite + React Router |
+| `mcp/` | MCP სერვერი (stdio), `@modelcontextprotocol/sdk` |
+
+## გაშვება ლოკალზე
+
+```powershell
+npm install
+copy server\.env.example server\.env   # შემდეგ ჩაწერე ADMIN_TOKEN
+npm run dev
+```
+
+- საიტი: http://localhost:5173
+- API: http://localhost:4610
+- დემო გამყიდველის ანგარიში (მხოლოდ ლოკალური seed): `demo@bazroba.local` / `demo12345`
+- ტესტები: `npm test`
+- production build: `npm run build && npm start` (API ემსახურება `web/dist`-საც)
+
+> **შენიშვნა:** `package.json`-ში `overrides.rollup` → `@rollup/wasm-node`. ზოგიერთ Windows აპარატზე Application Control ბლოკავს
+> rollup-ის ნატიურ `.node` ფაილს; WASM ვერსია ყველგან მუშაობს.
+
+## გადახდები
+
+`PAYMENT_RAIL` (`server/.env`):
+
+| მნიშვნელობა | ქცევა |
+|---|---|
+| `simulator` | ლოკალური სატესტო „ბანკი“ (`/pay/simulator/...`). production-ში (`NODE_ENV=production`) იბლოკება. |
+| `tbc` | TBC Checkout. საჭიროა `TBC_API_KEY` (developers.tbcbank.ge), `TBC_CLIENT_ID` და `TBC_CLIENT_SECRET` (ecom.tbcpayments.ge). |
+| ცარიელი | გადახდა გამორთულია: შეკვეთა ინახება, მომხმარებელი ხედავს „მიუწვდომელია“. |
+
+როგორ მუშაობს (`server/src/payments/`):
+
+1. `POST /api/orders` — ფასს სერვერი თავიდან ითვლის; კლიენტის ჯამი მხოლოდ შედარებისთვისაა.
+2. `POST /api/orders/:id/pay` — იქმნება payment attempt, TBC-ზე იგზავნება `POST /v1/tpay/payments`, მომხმარებელი გადადის `approval_url`-ზე.
+   create **არასოდეს მეორდება**: თუ პასუხი დაიკარგა, attempt ხდება `unresolved` და ხელახლა არ იგზავნება.
+3. TBC callback (`POST /api/payments/tbc/callback`, body `{"PaymentId": "..."}`) მხოლოდ „გაღვიძების სიგნალია“: სერვერი სტატუსს თვითონ კითხულობს
+   `GET /v1/tpay/payments/{payId}`-ით.
+4. `settlement.js` — ერთადერთი კოდი, რომელსაც სტატუსის შეცვლა შეუძლია. ამოწმებს იდენტობას, სტატუსის ლექსიკონს, თანხას (თეთრებში, მთელი რიცხვით)
+   და უზრუნველყოფს, რომ შეკვეთას მხოლოდ ერთი attempt „დაიჭერს“. საეჭვო შემთხვევა იწერება `flag`-ად და არ იცვლება.
+5. sweep ყოველ ~1 წუთში ხელახლა ამოწმებს გაჭედილ გადახდებს (დაკარგული callback).
+6. უარყოფილი გადახდის შემდეგ შეკვეთის ხელახლა გადახდა შეიძლება.
+
+### TBC-ზე გადასვლამდე
+
+- **sandbox-ის მისამართი** დოკუმენტაციაში ვერ ვიპოვე; `TBC_API_BASE` ნაგულისხმევად არის `https://api.tbcbank.ge`. დააზუსტე TBC-სთან / merchant dashboard-ში.
+- callback-ს საჭიროებს საჯარო `API_PUBLIC_URL` (ლოკალზე, მაგ., tunnel). callback-ის გარეშეც მუშაობს: დაბრუნების გვერდი და sweep სტატუსს თვითონ ამოწმებს.
+- TBC callback-ის IP-ები (firewall-ისთვის): 193.104.20.44, 193.104.20.45, 185.52.80.44, 185.52.80.45.
+- ჩართული მეთოდები: `TBC_METHODS` (5 = ბარათი, 7 = ინტერნეტ ბანკი, 4 = QR, 9 = Apple Pay, 14 = Google Pay). ნაგულისხმევად მხოლოდ ბარათია.
+- პირველი რეალური გადახდა და დაბრუნება — მცირე თანხით, შეთანხმებულად.
+
+## MCP სერვერი
+
+ინსტრუმენტები: `shop_stats`, `list_products`, `get_product`, `create_product`, `update_product`, `delete_product`, `list_orders`, `get_order`,
+`refresh_payment`, `list_flagged_payments`, `refund_order` (რეალური თანხა; საჭიროებს `confirm: true`).
+
+MCP ელაპარაკება საიტის ადმინ API-ს (`/api/admin`). `SHOP_ADMIN_TOKEN` უნდა ემთხვეოდეს სერვერის `ADMIN_TOKEN`-ს.
+
+**Claude Code:**
+
+```powershell
+claude mcp add bazroba --env SHOP_API_URL=http://localhost:4610 --env SHOP_ADMIN_TOKEN=<ADMIN_TOKEN> -- node <პროექტის-გზა>\mcp\index.js
+```
+
+**Claude Desktop / სხვა კლიენტი** (`mcpServers` კონფიგი):
+
+```json
+{
+  "mcpServers": {
+    "bazroba": {
+      "command": "node",
+      "args": ["<პროექტის-გზა>/mcp/index.js"],
+      "env": { "SHOP_API_URL": "http://localhost:4610", "SHOP_ADMIN_TOKEN": "<ADMIN_TOKEN>" }
+    }
+  }
+}
+```
+
+## API მოკლედ
+
+| მეთოდი | გზა | აღწერა |
+|---|---|---|
+| GET | `/api/products?q&category&min&max&condition&sort&page` | ძიება |
+| GET | `/api/products/:id` | პროდუქტი + მსგავსები |
+| POST/PATCH/DELETE | `/api/products[/:id]` | საკუთარი განცხადებები (ავტორიზაციით) |
+| POST | `/api/auth/register`, `/api/auth/login` | ანგარიში |
+| POST | `/api/orders` | შეკვეთის შექმნა |
+| POST | `/api/orders/:id/pay?t=` | გადახდის დაწყება |
+| POST | `/api/orders/:id/refresh?t=` | სტატუსის გადამოწმება |
+| POST | `/api/payments/tbc/callback` | TBC callback |
+| * | `/api/admin/*` | ადმინ API (`x-admin-token`) |

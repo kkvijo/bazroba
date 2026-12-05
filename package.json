@@ -1,0 +1,26 @@
+{
+  "name": "bazroba",
+  "private": true,
+  "description": "ბაზრობა — ონლაინ მარკეტპლეისი TBC Checkout გადახდებით",
+  "workspaces": [
+    "server",
+    "web",
+    "mcp"
+  ],
+  "scripts": {
+    "dev": "concurrently -n api,web -c cyan,magenta \"npm run dev -w server\" \"npm run dev -w web\"",
+    "build": "npm run build -w web",
+    "start": "npm start -w server",
+    "test": "npm test -w server",
+    "mcp": "npm start -w mcp"
+  },
+  "devDependencies": {
+    "concurrently": "^9.1.2"
+  },
+  "overrides": {
+    "rollup": "npm:@rollup/wasm-node@^4.34.9"
+  },
+  "engines": {
+    "node": ">=22.13"
+  }
+}
