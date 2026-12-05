@@ -1,0 +1,28 @@
+# Render Blueprint: public DEMO of Bazroba (free plan).
+# Deploy: https://render.com/deploy?repo=https://github.com/kkvijo/bazroba
+#
+# Demo only: payments go to the built-in simulator (no real money), and the free plan
+# has no persistent disk, so the SQLite data resets to the seed on every restart/deploy.
+# For the real shop: paid plan + disk (DB_FILE on it), DEMO_MODE=false, PAYMENT_RAIL=tbc and TBC keys.
+services:
+  - type: web
+    name: bazroba
+    runtime: node
+    plan: free
+    region: frankfurt
+    branch: main
+    buildCommand: npm install --include=dev && npm run build
+    startCommand: npm start
+    healthCheckPath: /api/health
+    autoDeploy: true
+    envVars:
+      - key: NODE_VERSION
+        value: 22.18.0
+      - key: NODE_ENV
+        value: production
+      - key: DEMO_MODE
+        value: "true"
+      - key: PAYMENT_RAIL
+        value: simulator
+      - key: ADMIN_TOKEN
+        generateValue: true

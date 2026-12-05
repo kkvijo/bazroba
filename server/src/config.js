@@ -29,10 +29,14 @@ const sweepMaxChecks = Math.ceil((expirationMinutes * 60 + stuckAfterSec) / swee
 export const config = {
   // API_PORT wins over PORT, so a PORT meant for the frontend dev server never moves the API.
   port: env('API_PORT') ? int('API_PORT', 4610, 1) : int('PORT', 4610, 1),
-  publicUrl: env('PUBLIC_URL', 'http://localhost:5173').replace(/\/$/, ''),
-  apiPublicUrl: env('API_PUBLIC_URL', 'http://localhost:4610').replace(/\/$/, ''),
+  // RENDER_EXTERNAL_URL is set by Render; an explicit PUBLIC_URL / API_PUBLIC_URL wins.
+  publicUrl: (env('PUBLIC_URL') || env('RENDER_EXTERNAL_URL') || 'http://localhost:5173').replace(/\/$/, ''),
+  apiPublicUrl: (env('API_PUBLIC_URL') || env('RENDER_EXTERNAL_URL') || 'http://localhost:4610').replace(/\/$/, ''),
   dbFile: env('DB_FILE') ? (env('DB_FILE') === ':memory:' ? ':memory:' : path.resolve(serverRoot, env('DB_FILE'))) : path.join(serverRoot, 'data', 'shop.db'),
   isProduction: env('NODE_ENV') === 'production',
+  // A public demo may run the payment simulator in production, but only when this is set
+  // explicitly. No real money moves while it is on; never set it on the real shop.
+  demoMode: env('DEMO_MODE').toLowerCase() === 'true',
   adminToken: env('ADMIN_TOKEN'),
   paymentRail: env('PAYMENT_RAIL').toLowerCase(),
   tbc: {
@@ -51,3 +55,6 @@ export const config = {
   },
   webDist: path.resolve(serverRoot, '..', 'web', 'dist'),
 };
+
+/** The simulator rail runs in development, or in production only in explicit demo mode. */
+export const simulatorAllowed = () => !config.isProduction || config.demoMode;

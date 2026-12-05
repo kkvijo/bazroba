@@ -26,13 +26,31 @@ npm run dev
 > **შენიშვნა:** `package.json`-ში `overrides.rollup` → `@rollup/wasm-node`. ზოგიერთ Windows აპარატზე Application Control ბლოკავს
 > rollup-ის ნატიურ `.node` ფაილს; WASM ვერსია ყველგან მუშაობს.
 
+## ინტერნეტში გამოქვეყნება (Render, უფასო დემო)
+
+[![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/kkvijo/bazroba)
+
+1. დააჭირე ღილაკს ზემოთ და შედი Render-ში GitHub ანგარიშით.
+2. Render წაიკითხავს [`render.yaml`](render.yaml)-ს. დააჭირე **Apply / Deploy**-ს.
+3. 3-5 წუთში საიტი გაიხსნება მისამართზე `https://bazroba-xxxx.onrender.com` (Render-ის პანელში ჩანს).
+
+ეს არის **დემო**:
+- `DEMO_MODE=true`: გადახდა მიდის სიმულატორზე, რეალური თანხა არ ჩამოიჭრება; საიტის თავში ჩანს „სატესტო რეჟიმი“.
+- უფასო პაკეტს მუდმივი დისკი არ აქვს: ყოველ restart-ზე/deploy-ზე მონაცემები ბრუნდება საწყის მდგომარეობაში.
+- 15 წუთი უმოქმედობის შემდეგ სერვისი „იძინებს“; პირველი გახსნა ~1 წუთი დასჭირდება.
+- `ADMIN_TOKEN` Render-ი თვითონ აგენერირებს (Environment გვერდზე), MCP-სთვის `SHOP_API_URL`-ად მიუთითე საიტის მისამართი.
+
+**რეალური მაღაზიისთვის:** ფასიანი პაკეტი + Disk (`DB_FILE=/data/shop.db`), `DEMO_MODE=false`, `PAYMENT_RAIL=tbc`, TBC-ის გასაღებები,
+საკუთარი დომენი და TBC dashboard-ში callback `https://<დომენი>/api/payments/tbc/callback`. seed-ის დემო ანგარიში და პროდუქტები უნდა მოიხსნას.
+სერვისი მხოლოდ ერთ ინსტანსზე უნდა მუშაობდეს (SQLite).
+
 ## გადახდები
 
 `PAYMENT_RAIL` (`server/.env`):
 
 | მნიშვნელობა | ქცევა |
 |---|---|
-| `simulator` | ლოკალური სატესტო „ბანკი“ (`/pay/simulator/...`). production-ში (`NODE_ENV=production`) იბლოკება. |
+| `simulator` | ლოკალური სატესტო „ბანკი“ (`/pay/simulator/...`). production-ში (`NODE_ENV=production`) იბლოკება, თუ არ არის `DEMO_MODE=true`. |
 | `tbc` | TBC Checkout. საჭიროა `TBC_API_KEY` (developers.tbcbank.ge), `TBC_CLIENT_ID` და `TBC_CLIENT_SECRET` (ecom.tbcpayments.ge). |
 | ცარიელი | გადახდა გამორთულია: შეკვეთა ინახება, მომხმარებელი ხედავს „მიუწვდომელია“. |
 

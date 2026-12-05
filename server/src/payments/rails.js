@@ -8,7 +8,7 @@
  * RailError.reachedRail: false = nothing was sent that could create money movement;
  * true with a 4xx status = the rail refused; anything else = outcome unknown.
  */
-import { config } from '../config.js';
+import { config, simulatorAllowed } from '../config.js';
 import { db, nowIso } from '../db.js';
 import { fromMinor, toMinor } from '../money.js';
 import { randomToken } from '../security.js';
@@ -36,7 +36,7 @@ export const nullRail = {
 
 export const simulatorRail = {
   name: 'simulator',
-  enabled: () => !config.isProduction,
+  enabled: simulatorAllowed,
   async createSession(attempt) {
     const payId = `sim_${randomToken(9)}`;
     db.prepare(`INSERT INTO simulator_payments (pay_id, merchant_payment_id, amount_minor, currency, status, created_at)
@@ -177,8 +177,8 @@ export const getRail = (name) => RAILS[name] ?? nullRail;
 /** The rail a new attempt opens on. */
 export function defaultRail() {
   const rail = getRail(config.paymentRail);
-  if (rail === simulatorRail && config.isProduction) {
-    console.error('[payments] PAYMENT_RAIL=simulator refused in production; payments are off');
+  if (rail === simulatorRail && !simulatorAllowed()) {
+    console.error('[payments] PAYMENT_RAIL=simulator refused in production (DEMO_MODE is not true); payments are off');
     return nullRail;
   }
   return rail;

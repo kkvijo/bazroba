@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { config } from './config.js';
+import { simulatorAllowed } from './config.js';
 import { db, nowIso } from './db.js';
 import { HttpError, ah, int, optionalInt } from './http.js';
 import { requireAdmin, requireUser } from './auth.js';
@@ -86,7 +86,7 @@ api.post('/payments/tbc/callback', ah(async (req, res) => {
 // --- dev simulator (local fake bank) -----------------------------------------
 
 function simulatorRow(payId) {
-  if (config.isProduction) throw new HttpError(404, 'not found');
+  if (!simulatorAllowed()) throw new HttpError(404, 'not found');
   const row = db.prepare(`SELECT s.*, a.id AS attempt_id, a.order_id, o.public_token FROM simulator_payments s
     JOIN payment_attempts a ON a.rail = 'simulator' AND a.rail_payment_id = s.pay_id
     JOIN orders o ON o.id = a.order_id WHERE s.pay_id = ?`).get(payId);
