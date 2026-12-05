@@ -25,6 +25,27 @@ const setSim = (payId, status, charged = null) =>
   db.prepare('UPDATE simulator_payments SET status = ?, charged_minor = ? WHERE pay_id = ?').run(status, charged, payId);
 const orderStatus = (id) => db.prepare('SELECT status FROM orders WHERE id = ?').get(id).status;
 
+test('production posture: tbc needs real mode and a persistent DB; simulator needs demo mode', async () => {
+  const { config } = await import('../src/config.js');
+  const { defaultRail } = await import('../src/payments/rails.js');
+  const saved = { ...config, tbc: { ...config.tbc } };
+  try {
+    Object.assign(config, { isProduction: true, paymentRail: 'tbc', demoMode: false, dbFileExplicit: true });
+    Object.assign(config.tbc, { apiKey: 'k', clientId: 'c', clientSecret: 's' });
+    assert.equal(defaultRail().name, 'tbc');
+    config.demoMode = true;
+    assert.equal(defaultRail().name, 'none', 'tbc refused while the site claims no real money moves');
+    Object.assign(config, { demoMode: false, dbFileExplicit: false });
+    assert.equal(defaultRail().name, 'none', 'tbc refused without a persistent DB_FILE');
+    Object.assign(config, { paymentRail: 'simulator', demoMode: false });
+    assert.equal(defaultRail().name, 'none', 'simulator refused in production without demo mode');
+    config.demoMode = true;
+    assert.equal(defaultRail().name, 'simulator');
+  } finally {
+    Object.assign(config, saved);
+  }
+});
+
 test('money helpers work in integer minor units', () => {
   assert.equal(parsePriceInput('12.5'), 1250);
   assert.equal(parsePriceInput('0,99'), 99);

@@ -12,6 +12,7 @@ export default function Checkout() {
   const [cities, setCities] = useState(['თბილისი']);
   const [form, setForm] = useState({ name: '', phone: '', email: '', city: 'თბილისი', address: '' });
   const [busy, setBusy] = useState(false);
+  const [agreed, setAgreed] = useState(false);
   const [error, setError] = useState('');
 
   useEffect(() => { api('/meta').then((m) => setCities(m.cities)).catch(() => {}); }, []);
@@ -69,8 +70,12 @@ export default function Checkout() {
           ))}
           <div className="sum-row"><span>მიწოდება</span><span className="ok">უფასო</span></div>
           <div className="sum-row total"><span>გადასახდელი</span><span>{price(totalMinor)}</span></div>
+          <label className="consent">
+            <input type="checkbox" required checked={agreed} onChange={(e) => setAgreed(e.target.checked)} />
+            <span>ვეთანხმები <Link to="/info/terms" target="_blank">წესებსა და პირობებს</Link>, <Link to="/info/returns" target="_blank">დაბრუნების</Link> და <Link to="/info/delivery" target="_blank">მიწოდების</Link> პირობებს</span>
+          </label>
           {error && <div className="alert bad">{error}</div>}
-          <button className="btn btn-primary btn-lg block" disabled={busy}>{busy ? 'გადამისამართება…' : `გადახდა ${price(totalMinor)}`}</button>
+          <button className="btn btn-primary btn-lg block" disabled={busy || !agreed}>{busy ? 'გადამისამართება…' : `გადახდა ${price(totalMinor)}`}</button>
           <p className="muted small center">🔒 გადახდა მოხდება ბანკის დაცულ გვერდზე (TBC Checkout). ბარათის მონაცემები ჩვენთან არ ინახება.</p>
         </aside>
       </form>

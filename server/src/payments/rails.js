@@ -136,7 +136,8 @@ export const tbcRail = {
       method: 'POST',
       token,
       json: {
-        amount: { currency: attempt.currency, total, subTotal: total, tax: 0, shipping: 0 },
+        // Field names as in TBC's parameter table ("subtotal"); their sample writes "subTotal".
+        amount: { currency: attempt.currency, total, subtotal: total, tax: 0, shipping: 0 },
         returnurl: `${config.publicUrl}/orders/${order.id}?t=${encodeURIComponent(order.public_token)}`,
         callbackUrl: `${config.apiPublicUrl}/api/payments/tbc/callback`,
         expirationMinutes: config.tbc.expirationMinutes,
@@ -180,6 +181,16 @@ export function defaultRail() {
   if (rail === simulatorRail && !simulatorAllowed()) {
     console.error('[payments] PAYMENT_RAIL=simulator refused in production (DEMO_MODE is not true); payments are off');
     return nullRail;
+  }
+  if (rail === tbcRail && config.isProduction) {
+    if (config.demoMode) {
+      console.error('[payments] PAYMENT_RAIL=tbc refused while DEMO_MODE=true (the site tells buyers no real money moves); payments are off');
+      return nullRail;
+    }
+    if (!config.dbFileExplicit) {
+      console.error('[payments] PAYMENT_RAIL=tbc refused: set DB_FILE on a persistent disk first; payments are off');
+      return nullRail;
+    }
   }
   return rail;
 }

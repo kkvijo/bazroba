@@ -1,3 +1,4 @@
+import { config } from './config.js';
 import { hashPassword, randomToken } from './security.js';
 
 // Local demo account (development seed only):
@@ -47,7 +48,9 @@ export function seed(db, tx, nowIso) {
 
     const insUser = db.prepare('INSERT INTO users (id, name, email, phone, password_hash, created_at) VALUES (?, ?, ?, ?, ?, ?)');
     // The store account cannot log in: its password is random and discarded.
-    insUser.run(1, 'ბაზრობა მაღაზია', 'store@bazroba.local', '+995 32 200 00 00', hashPassword(randomToken()), ts);
+    insUser.run(1, config.shop.name, 'store@bazroba.local', config.shop.phone || '—', hashPassword(randomToken()), ts);
+    // The real shop starts empty: no demo account (its password is public) and no demo products.
+    if (config.isProduction && !config.demoMode) return;
     insUser.run(2, 'გიორგი (დემო გამყიდველი)', DEMO_SELLER.email, '+995 555 12 34 56', hashPassword(DEMO_SELLER.password), ts);
 
     const catId = Object.fromEntries(db.prepare('SELECT slug, id FROM categories').all().map((r) => [r.slug, r.id]));

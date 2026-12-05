@@ -3,6 +3,7 @@ import { Link, NavLink, Outlet, useLocation, useNavigate, useSearchParams } from
 import { api } from '../api.js';
 import { useAuth } from '../auth.jsx';
 import { useCart } from '../cart.jsx';
+import { LEGAL_PAGES } from '../pages/Legal.jsx';
 
 export default function Layout() {
   const { user, logout } = useAuth();
@@ -13,8 +14,12 @@ export default function Layout() {
   const [q, setQ] = useState(params.get('q') ?? '');
   const [categories, setCategories] = useState([]);
   const [payments, setPayments] = useState(null);
+  const [shop, setShop] = useState(null);
 
-  useEffect(() => { api('/categories').then(setCategories).catch(() => {}); api('/meta').then((m) => setPayments(m.payments)).catch(() => {}); }, []);
+  useEffect(() => {
+    api('/categories').then(setCategories).catch(() => {});
+    api('/meta').then((m) => { setPayments(m.payments); setShop(m.shop); }).catch(() => {});
+  }, []);
   useEffect(() => { window.scrollTo(0, 0); }, [location.pathname]);
   useEffect(() => { if (location.pathname === '/search') setQ(params.get('q') ?? ''); }, [location.pathname, params]);
 
@@ -75,11 +80,13 @@ export default function Layout() {
             <Link to="/me">ჩემი განცხადებები</Link>
           </div>
           <div>
-            <h4>გადახდა</h4>
-            <p className="muted">გადახდა ხორციელდება TBC Checkout-ის საშუალებით: Visa, Mastercard, ინტერნეტ ბანკი.</p>
+            <h4>ინფორმაცია</h4>
+            {LEGAL_PAGES.map(([k, label]) => <Link key={k} to={`/info/${k}`}>{label}</Link>)}
           </div>
         </div>
-        <div className="container copyright muted">© {new Date().getFullYear()} ბაზრობა</div>
+        <div className="container copyright muted">
+          © {new Date().getFullYear()} {shop?.legalName || 'ბაზრობა'}{shop?.address ? ` · ${shop.address}` : ''} · გადახდა: TBC Checkout (Visa, Mastercard)
+        </div>
       </footer>
     </>
   );

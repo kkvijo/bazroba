@@ -20,7 +20,8 @@ function int(name, fallback, min) {
 }
 
 const stuckAfterSec = int('PAYMENT_STUCK_AFTER_SEC', 120, 30);
-const expirationMinutes = int('TBC_EXPIRATION_MINUTES', 30, 5);
+// TBC: default 12 minutes, recommended maximum 12.
+const expirationMinutes = Math.min(int('TBC_EXPIRATION_MINUTES', 12, 5), 12);
 // The sweep runs twice per stuck window; it keeps asking for the whole session lifetime,
 // three times over, before it gives an attempt up to manual review.
 const sweepIntervalSec = Math.max(15, Math.floor(stuckAfterSec / 2));
@@ -33,6 +34,9 @@ export const config = {
   publicUrl: (env('PUBLIC_URL') || env('RENDER_EXTERNAL_URL') || 'http://localhost:5173').replace(/\/$/, ''),
   apiPublicUrl: (env('API_PUBLIC_URL') || env('RENDER_EXTERNAL_URL') || 'http://localhost:4610').replace(/\/$/, ''),
   dbFile: env('DB_FILE') ? (env('DB_FILE') === ':memory:' ? ':memory:' : path.resolve(serverRoot, env('DB_FILE'))) : path.join(serverRoot, 'data', 'shop.db'),
+  // Real payments in production need an explicit DB_FILE (a persistent disk): on an ephemeral
+  // filesystem a restart would erase paid orders.
+  dbFileExplicit: Boolean(env('DB_FILE')),
   isProduction: env('NODE_ENV') === 'production',
   // A public demo may run the payment simulator in production, but only when this is set
   // explicitly. No real money moves while it is on; never set it on the real shop.
@@ -54,6 +58,16 @@ export const config = {
     maxChecks: sweepMaxChecks,
   },
   webDist: path.resolve(serverRoot, '..', 'web', 'dist'),
+  // Seller details shown on the policy and contact pages (TBC go-live requires them).
+  shop: {
+    name: env('SHOP_NAME', 'ბაზრობა'),
+    legalName: env('SHOP_LEGAL_NAME'),
+    legalId: env('SHOP_LEGAL_ID'),
+    address: env('SHOP_ADDRESS'),
+    phone: env('SHOP_PHONE'),
+    email: env('SHOP_EMAIL'),
+    deliveryDays: env('SHOP_DELIVERY_DAYS', 'თბილისში 1-2, რეგიონებში 2-5 სამუშაო დღე'),
+  },
 };
 
 /** The simulator rail runs in development, or in production only in explicit demo mode. */

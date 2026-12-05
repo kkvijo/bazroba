@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { simulatorAllowed } from './config.js';
+import { config, simulatorAllowed } from './config.js';
 import { db, nowIso } from './db.js';
 import { HttpError, ah, int, optionalInt } from './http.js';
 import { requireAdmin, requireUser } from './auth.js';
@@ -16,7 +16,7 @@ export const api = Router();
 // --- catalog ----------------------------------------------------------------
 
 api.get('/categories', (_req, res) => res.json(listCategories()));
-api.get('/meta', (_req, res) => res.json({ cities: CITIES, payments: railStatus() }));
+api.get('/meta', (_req, res) => res.json({ cities: CITIES, payments: railStatus(), shop: config.shop }));
 
 api.get('/products', (req, res) => res.json(searchProducts(req.query)));
 

@@ -10,6 +10,7 @@ import Simulator from './pages/Simulator.jsx';
 import { Login, Register } from './pages/Auth.jsx';
 import ListingForm from './pages/ListingForm.jsx';
 import Me from './pages/Me.jsx';
+import Legal from './pages/Legal.jsx';
 
 export default function App() {
   return (
@@ -27,6 +28,7 @@ export default function App() {
         <Route path="listings/new" element={<ListingForm />} />
         <Route path="listings/:id/edit" element={<ListingForm />} />
         <Route path="me" element={<Me />} />
+        <Route path="info/:page" element={<Legal />} />
         <Route path="*" element={<div className="container empty"><h2>გვერდი ვერ მოიძებნა</h2></div>} />
       </Route>
     </Routes>
